@@ -239,6 +239,9 @@
             <rect x="385" y="224" width="42" height="8" fill="#1e293b"/>
             <text x="410" y="295" font-size="13" font-weight="bold" text-anchor="middle" fill="#f8fafc">ห้องน้ำ (2×2.2 ม.)</text>
             <rect x="706" y="185" width="8" height="105" fill="#38bdf8" fill-opacity="0.6" stroke="#38bdf8" stroke-width="1.5"/>
+            <!-- North & South Bedroom Windows -->
+            <rect x="550" y="116" width="84" height="8" fill="#38bdf8" fill-opacity="0.6" stroke="#38bdf8" stroke-width="1.5"/>
+            <rect x="550" y="356" width="84" height="8" fill="#38bdf8" fill-opacity="0.6" stroke="#38bdf8" stroke-width="1.5"/>
             <rect x="520" y="215" width="110" height="125" rx="4" fill="#ffffff" fill-opacity="0.08" stroke="#cbd5e1" stroke-width="1.5"/>
             <text x="575" y="280" font-size="12" text-anchor="middle" fill="#f8fafc">เตียง 6 ฟุต</text>
             <text x="585" y="165" font-size="15" font-weight="bold" text-anchor="middle" fill="#f8fafc">ห้องนอนเปิดโล่งต่อเนื่อง (19.6 ตร.ม.)</text>
@@ -399,7 +402,12 @@
         addBox(faces, 7.2, 2.45, 0.0, 8.6, 3.10, 0.14, wCol);
         addBox(faces, 7.2, 1.35, 0.04, 8.6, 2.45, 0.10, '#38bdf8', 0.45);
         addBox(faces, 8.6, 0.40, 0.0, 10.0, 3.10, 0.14, wCol);
-        addBox(faces, 4.0, 0.40, 3.86, 10.0, 3.10, 4.0, wCol);
+        // South Wall (z=4, x=4..10) - with Bedroom Window (x=7.2..8.6, y=1.35..2.45)
+        addBox(faces, 4.0, 0.40, 3.86, 7.2, 3.10, 4.0, wCol);
+        addBox(faces, 7.2, 0.40, 3.86, 8.6, 1.35, 4.0, wCol);
+        addBox(faces, 7.2, 2.45, 3.86, 8.6, 3.10, 4.0, wCol);
+        addBox(faces, 7.2, 1.35, 3.90, 8.6, 2.45, 3.96, '#38bdf8', 0.45);
+        addBox(faces, 8.6, 0.40, 3.86, 10.0, 3.10, 4.0, wCol);
         addBox(faces, 4.0, 0.40, 0.0, 4.14, 3.10, 0.45, wCol);
         addBox(faces, 4.0, 2.40, 0.45, 4.14, 3.10, 1.35, wCol);
         addBox(faces, 4.02, 0.40, 0.45, 4.10, 2.40, 1.35, '#92400e');
