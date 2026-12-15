@@ -79,6 +79,41 @@
     .svg-scroll { overflow-x: auto; }
     svg text { user-select: none; }
     .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    @media (max-width: 768px) { .gallery-grid { grid-template-columns: 1fr; } }
+    .gallery-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: zoom-in; transition: transform 0.15s, border-color 0.15s; }
+    .gallery-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .gallery-card img { width: 100%; height: 280px; object-fit: cover; display: block; background: #0b1220; }
+    .gallery-cap { padding: 10px 14px; }
+    .gallery-cap h3 { margin: 0 0 3px; font-size: 0.9rem; font-weight: 700; color: var(--fg); }
+    .gallery-cap p { margin: 0; font-size: 0.76rem; color: var(--muted); }
+    .lightbox { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; padding: 16px; cursor: zoom-out; }
+    .lightbox img { max-width: 96vw; max-height: 82vh; border-radius: 10px; border: 1px solid var(--border); }
+    .lightbox-cap { margin-top: 10px; font-size: 0.9rem; color: #f8fafc; text-align: center; }
+    .boq-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .boq-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .kpi-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); }
+    .kpi-val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .boq-sec { margin-bottom: 16px; }
+    .boq-sec h3 { margin: 0 0 8px; font-size: 0.92rem; color: var(--accent); }
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table.boq-tbl { width: 100%; border-collapse: collapse; font-size: 0.8rem; min-width: 640px; }
+    table.boq-tbl th, table.boq-tbl td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.boq-tbl th { background: var(--card-2); color: var(--muted); font-weight: 700; }
+    table.boq-tbl td.num, table.boq-tbl th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    table.boq-tbl td.ctr, table.boq-tbl th.ctr { text-align: center; white-space: nowrap; }
+    table.boq-tbl tr.subtotal td { background: rgba(16, 185, 129, 0.1); font-weight: 700; color: var(--fg); }
+    table.boq-tbl tr.grand td { background: rgba(16, 185, 129, 0.22); font-weight: 800; font-size: 0.88rem; color: var(--fg); }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; padding: 0; }
+      .mode-switch, .no-print, #view-3d, #view-2d, #view-gallery { display: none !important; }
+      #view-boq { display: block !important; }
+      .card, .kpi-box { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #000000 !important; }
+      .muted, .kpi-label, table.boq-tbl th { color: #334155 !important; background: #f1f5f9 !important; }
+      table.boq-tbl th, table.boq-tbl td { border-color: #cbd5e1 !important; color: #000000 !important; }
+      .boq-sec h3 { color: #0f172a !important; }
+    }
   </style>
 </head>
 <body>
@@ -90,7 +125,9 @@
       </div>
       <div class="mode-switch">
         <button id="mode-3d" class="btn active" onclick="switchMode('3d')">โมเดล 3 มิติ (หมุนได้)</button>
-        <button id="mode-2d" class="btn" onclick="switchMode('2d')">ผังโครงสร้าง 2 มิติ (สเกลจริง)</button>
+        <button id="mode-2d" class="btn" onclick="switchMode('2d')">ผังโครงสร้าง 2 มิติ</button>
+        <button id="mode-gallery" class="btn" onclick="switchMode('gallery')">ภาพเสมือนจริง (ครบ 4 ด้าน)</button>
+        <button id="mode-boq" class="btn" onclick="switchMode('boq')">รายการวัสดุ (BOQ)</button>
       </div>
     </div>
 
@@ -306,17 +343,215 @@
         </div>
       </div>
     </div>
+
+    <!-- ==================== SECTION 3: 3D PHOTOREALISTIC GALLERY ==================== -->
+    <div id="view-gallery" class="hidden">
+      <div class="card" style="margin-bottom:14px">
+        <div class="panel-title" style="margin-bottom:4px">ภาพจำลอง 3 มิติเสมือนจริง — แบบหลักที่สรุปแล้ว (ตรงตามโมเดล 3 มิติ 100%)</div>
+        <div class="muted">คลิกที่ภาพใดก็ได้เพื่อขยายดูเต็มหน้าจอ • ครบทั้ง 4 ด้านรอบบ้าน + ผังภายในชั้น 1 + บรรยากาศชั้นบนเปิดโล่ง</div>
+      </div>
+
+      <div class="gallery-grid">
+        <div class="gallery-card" onclick="openLightbox('images/east.jpg', 'ด้านหน้า / ทิศตะวันออก — ระเบียงไม้ ประตูกระจกกลางผนัง บันไดโผล่ด้านขวา และชั้นบนเปิดโล่ง')">
+          <img src="images/east.jpg" alt="ด้านหน้า ทิศตะวันออก" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>1. ด้านหน้า (ทิศตะวันออก)</h3>
+            <p>ระเบียงไม้หน้าบ้าน ประตูกระจกบานเลื่อนอยู่กึ่งกลาง เห็นบันไดด้านขวา และชั้นบนเปิดโล่ง</p>
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openLightbox('images/south.jpg', 'ด้านทิศใต้ (มองจากถนนหน้าแปลง) — ครัวแยกซ้ายหลังคาผืนเดียว เสา 3 ต้น หน้าต่างห้องนอนบานใหม่ และระเบียงขวา')">
+          <img src="images/south.jpg" alt="ด้านทิศใต้" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>2. ด้านทิศใต้ (ฝั่งถนนหน้าแปลง)</h3>
+            <p>ครัวแยกซ้ายมือหลังคาผืนเดียว เสา 3 ต้นแบ่งช่วง หน้าต่างห้องนอนบานใหม่ และระเบียงขวามือ</p>
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openLightbox('images/north.jpg', 'ด้านทิศเหนือ (ด้านที่มีบันได) — ระเบียงซ้าย บันไดขึ้นตรงจากชานเชื่อมขวาไปซ้ายเข้าชั้น 2 และครัวแยกขวา')">
+          <img src="images/north.jpg" alt="ด้านทิศเหนือ" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>3. ด้านทิศเหนือ (ฝั่งบันไดขึ้นชั้น 2)</h3>
+            <p>ระเบียงซ้ายมือ บันไดเหล็ก-ไม้ขึ้นตรงจากชานเชื่อมขวาไปซ้ายเข้าชั้น 2 ใต้ชายคา 1.5 ม.</p>
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openLightbox('images/west.jpg', 'ด้านหลัง / ทิศตะวันตก — ครัวแยกกึ่งโปร่ง ชานเชื่อม ประตูหลัง บันไดฝั่งซ้าย และชั้น 2 เปิดโล่ง 100%')">
+          <img src="images/west.jpg" alt="ด้านหลัง ทิศตะวันตก" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>4. ด้านหลัง (ทิศตะวันตก / ฝั่งครัวแยก)</h3>
+            <p>ครัวแยกกึ่งโปร่งผนังครึ่งล่าง ชานเชื่อม ประตูหลัง บันไดฝั่งซ้าย และชั้น 2 เปิดโล่งทั้ง 4 ด้าน</p>
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openLightbox('images/floor1.jpg', 'ผังภายในชั้น 1 มุมบน — ห้องนอนเปิดโล่งต่อเนื่องหน้าห้องน้ำ (19.6 ตร.ม.) ไม่มีผนังกั้น เหลือประตูหน้า-หลัง-ห้องน้ำ')">
+          <img src="images/floor1.jpg" alt="ผังภายในชั้น 1 มุมบน" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>5. ผังภายในชั้น 1 (มุมมองจากด้านบน)</h3>
+            <p>ห้องนอนเปิดโล่งต่อเนื่องหน้าห้องน้ำ (19.6 ตร.ม.) ห้องน้ำ ประตูหลังออกชานเชื่อม และครัวแยก</p>
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openLightbox('images/upper.jpg', 'บรรยากาศพื้นที่เปิดโล่งชั้นบนทั้ง 4 ด้าน — โครงหลังคาจั่วเหล็ก ชายคายื่นยาว ม้านั่งชิดราวกันตก และม่านม้วนกันแดด')">
+          <img src="images/upper.jpg" alt="บรรยากาศชั้นบนเปิดโล่ง" loading="lazy" />
+          <div class="gallery-cap">
+            <h3>6. บรรยากาศชั้นบนเปิดโล่ง (24 ตร.ม.)</h3>
+            <p>พื้นที่นั่งเล่น/สังสรรค์รับลม 360° ราวกันตกพร้อมม้านั่งยาว เปลญวน และม่านม้วนกันแดด-ฝน</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== SECTION 4: BOQ TABLE ==================== -->
+    <div id="view-boq" class="hidden">
+      <div class="card">
+        <div class="boq-head">
+          <div>
+            <h2 style="margin:0;font-size:1.05rem">รายการสั่งซื้อวัสดุและประมาณการราคา (BOQ)</h2>
+            <div class="muted">พื้นที่ใช้สอยรวม ~67 ตร.ม. • เจ้าของบ้านซื้อวัสดุเอง + เหมาค่าแรงช่างท้องถิ่น อ.วังชิ้น จ.แพร่</div>
+          </div>
+          <button class="btn primary no-print" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+        </div>
+
+        <div class="boq-kpi">
+          <div class="kpi-box">
+            <div class="kpi-label">รวมค่าวัสดุทั้งหมด (ซื้อเอง)</div>
+            <div class="kpi-val" style="color:var(--accent)">358,475 บาท</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">ค่าแรงช่างท้องถิ่น (แบ่งจ่าย 5 งวด)</div>
+            <div class="kpi-val" style="color:#f59e0b">90,000 บาท</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">รวมงบก่อสร้างสุทธิ</div>
+            <div class="kpi-val" style="color:var(--primary)">448,475 บาท</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">งบสำรองฉุกเฉิน (จากเพดาน 5 แสน)</div>
+            <div class="kpi-val" style="color:#e2e8f0">51,525 บาท</div>
+          </div>
+        </div>
+
+        <div class="boq-sec">
+          <h3>หมวดที่ 1: งานฐานราก โครงสร้างเสา-คาน และพื้นชั้น 1–2</h3>
+          <div class="tbl-wrap"><table class="boq-tbl">
+            <thead><tr><th>รายการวัสดุ</th><th>สเปกแนะนำ</th><th class="ctr">จำนวน</th><th class="ctr">หน่วย</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td>ปูนโครงสร้าง (ปอร์ตแลนด์)</td><td>ถุง 50 กก. ผสมโม่หน้างาน</td><td class="ctr">85</td><td class="ctr">ถุง</td><td class="num">150</td><td class="num">12,750</td></tr>
+              <tr><td>หินก่อสร้าง (เบอร์ 1–2)</td><td>เทฐานราก เสา คาน พื้นชั้น 1</td><td class="ctr">10</td><td class="ctr">คิว</td><td class="num">650</td><td class="num">6,500</td></tr>
+              <tr><td>ทรายหยาบ</td><td>งานคอนกรีตและปรับระดับใต้พื้น</td><td class="ctr">10</td><td class="ctr">คิว</td><td class="num">550</td><td class="num">5,500</td></tr>
+              <tr><td>เหล็กข้ออ้อย DB12 (มอก.)</td><td>แกนเสาหลัก 6 ต้น, คานหลัก, ฐานราก (10 ม.)</td><td class="ctr">55</td><td class="ctr">เส้น</td><td class="num">230</td><td class="num">12,650</td></tr>
+              <tr><td>เหล็กเส้นกลม RB9 / RB6 (มอก.)</td><td>ปลอกเสา-คาน และเสริมพื้น (10 ม.)</td><td class="ctr">50</td><td class="ctr">เส้น</td><td class="num">115</td><td class="num">5,750</td></tr>
+              <tr><td>ไวร์เมช 4 มม. (ตา 20×20 ซม.)</td><td>เสริมพื้นชั้น 1 + ระเบียง + ครัว</td><td class="ctr">45</td><td class="ctr">ตร.ม.</td><td class="num">60</td><td class="num">2,700</td></tr>
+              <tr><td>ไม้แบบ + ไม้ค้ำยัน + ตะปู + ลวดผูกเหล็ก</td><td>เหมางานหล่อเสาและคานชั้นล่าง</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">9,500</td><td class="num">9,500</td></tr>
+              <tr><td>เหล็กกล่อง 4×4 นิ้ว (หนา 2.3–3.2 มม.)</td><td>เสาชั้น 2 (6 ต้น) + เสาระเบียง/ครัว (6 ต้น)</td><td class="ctr">8</td><td class="ctr">เส้น</td><td class="num">1,150</td><td class="num">9,200</td></tr>
+              <tr><td>เหล็กกล่อง 4×2 นิ้ว / เหล็กตัวซี 4 นิ้ว</td><td>ตงพื้นชั้น 2 (ถี่ทุก 40 ซม.) และอะเส (6 ม.)</td><td class="ctr">26</td><td class="ctr">เส้น</td><td class="num">620</td><td class="num">16,120</td></tr>
+              <tr><td>แผ่นไฟเบอร์ซีเมนต์ปูพื้น (หนา 20 มม.)</td><td>1.20×2.40 ม. พื้นชั้น 2 (24 ตร.ม. + เผื่อเศษ)</td><td class="ctr">10</td><td class="ctr">แผ่น</td><td class="num">980</td><td class="num">9,800</td></tr>
+              <tr><td>ไม้พื้นเทียมไฟเบอร์ซีเมนต์ (หนา 25 มม.)</td><td>ปูระเบียง ชานเชื่อม และพื้นชั้น 2</td><td class="ctr">35</td><td class="ctr">ตร.ม.</td><td class="num">450</td><td class="num">15,750</td></tr>
+              <tr><td>สกรูยึดพื้น + สีกันสนิม + สีทาเหล็กดำด้าน</td><td>อุปกรณ์ประกอบโครงสร้างเหล็ก</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">4,500</td><td class="num">4,500</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมหมวดที่ 1</td><td class="num">110,720</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="boq-sec">
+          <h3>หมวดที่ 2: งานโครงหลังคาและวัสดุมุง (บ้านหลัก + ระเบียง + ชานเชื่อม + ครัว)</h3>
+          <div class="tbl-wrap"><table class="boq-tbl">
+            <thead><tr><th>รายการวัสดุ</th><th>สเปกแนะนำ</th><th class="ctr">จำนวน</th><th class="ctr">หน่วย</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td>เหล็กตัวซี 4×2 นิ้ว (หนา 2.3 มม.)</td><td>โครงจั่ว จันทัน คานหลังคา (6 ม.)</td><td class="ctr">22</td><td class="ctr">เส้น</td><td class="num">550</td><td class="num">12,100</td></tr>
+              <tr><td>เหล็กกล่อง 2×1 นิ้ว (หนา 1.6 มม.)</td><td>แปหลังคาทั้งหมด (6 ม.)</td><td class="ctr">36</td><td class="ctr">เส้น</td><td class="num">230</td><td class="num">8,280</td></tr>
+              <tr><td>เมทัลชีทบุพียูโฟมหนา 1 นิ้ว (เทาเข้มด้าน)</td><td>หนา 0.35 มม. (จั่ว 58 + ระเบียง 10 + ครัว/ชาน 20)</td><td class="ctr">88</td><td class="ctr">ตร.ม.</td><td class="num">340</td><td class="num">29,920</td></tr>
+              <tr><td>ครอบสันจั่ว + ครอบข้าง + แฟลชชิ่งกันน้ำ</td><td>สีเทาเข้มด้านเข้าชุดหลังคา</td><td class="ctr">42</td><td class="ctr">ม.</td><td class="num">130</td><td class="num">5,460</td></tr>
+              <tr><td>เชิงชายไฟเบอร์ซีเมนต์ (หน้า 8 นิ้ว)</td><td>ปิดขอบชายคารอบบ้านและครัว (ยาว 3 ม.)</td><td class="ctr">18</td><td class="ctr">แผ่น</td><td class="num">210</td><td class="num">3,780</td></tr>
+              <tr><td>รางน้ำฝนสแตนเลส/สังกะสี + ท่อลง</td><td>จุดรอยต่อชานเชื่อมและด้านรับน้ำฝน</td><td class="ctr">12</td><td class="ctr">ม.</td><td class="num">450</td><td class="num">5,400</td></tr>
+              <tr><td>สกรูปลายสว่าน + ซิลิโคน + สีกันสนิม</td><td>อุปกรณ์ยึดมุงหลังคา</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">3,500</td><td class="num">3,500</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมหมวดที่ 2</td><td class="num">68,440</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="boq-sec">
+          <h3>หมวดที่ 3: งานผนัง ก่อฉาบ ฝ้าเพดาน และไม้ตกแต่ง</h3>
+          <div class="tbl-wrap"><table class="boq-tbl">
+            <thead><tr><th>รายการวัสดุ</th><th>สเปกแนะนำ</th><th class="ctr">จำนวน</th><th class="ctr">หน่วย</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td>อิฐมวลเบา 7.5 ซม. (20×60 ซม.)</td><td>ผนังชั้น 1 + ห้องน้ำ + ผนังครัวครึ่งล่าง (~62 ตร.ม.)</td><td class="ctr">550</td><td class="ctr">ก้อน</td><td class="num">22</td><td class="num">12,100</td></tr>
+              <tr><td>ปูนกาวก่ออิฐมวลเบา</td><td>ถุง 40 กก.</td><td class="ctr">12</td><td class="ctr">ถุง</td><td class="num">175</td><td class="num">2,100</td></tr>
+              <tr><td>ปูนฉาบอิฐมวลเบา</td><td>ถุง 40 กก. (ฉาบ 2 ด้าน ~124 ตร.ม.)</td><td class="ctr">55</td><td class="ctr">ถุง</td><td class="num">165</td><td class="num">9,075</td></tr>
+              <tr><td>เสาเอ็น-ทับหลังสำเร็จรูป + ตะแกรงกรงไก่</td><td>กันร้าวขอบประตู-หน้าต่าง</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">4,500</td><td class="num">4,500</td></tr>
+              <tr><td>ฝ้าเพดานยิปซั่มฉาบเรียบ 9 มม. + โครงคร่าว</td><td>ห้องนอน (19.6 ตร.ม.) + กันชื้นห้องน้ำ (4.4 ตร.ม.)</td><td class="ctr">25</td><td class="ctr">ตร.ม.</td><td class="num">260</td><td class="num">6,500</td></tr>
+              <tr><td>ไม้เทียม/ไม้ระแนงตกแต่งขอบหน้าบ้าน</td><td>เก็บงานขอบผนังและเสาหน้าบ้าน</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">5,500</td><td class="num">5,500</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมหมวดที่ 3</td><td class="num">39,775</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="boq-sec">
+          <h3>หมวดที่ 4: งานประตู หน้าต่าง บันไดภายนอก และราวกันตกชั้น 2</h3>
+          <div class="tbl-wrap"><table class="boq-tbl">
+            <thead><tr><th>รายการวัสดุ</th><th>สเปกแนะนำ</th><th class="ctr">จำนวน</th><th class="ctr">หน่วย</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td>ประตูกระจกบานเลื่อนอลูมิเนียมสีดำ</td><td>หน้าบ้านออกระเบียง (2.00×2.10 ม.) กระจก 6 มม.</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">11,500</td><td class="num">11,500</td></tr>
+              <tr><td>หน้าต่างกระจกบานเลื่อนอลูมิเนียมสีดำ</td><td>ทิศเหนือ 1 บาน + ทิศใต้ 1 บาน (1.40×1.10 ม.)</td><td class="ctr">2</td><td class="ctr">ชุด</td><td class="num">3,800</td><td class="num">7,600</td></tr>
+              <tr><td>ประตูหลังบ้าน (ออกชานเชื่อม) + วงกบ</td><td>ไม้สังเคราะห์/UPVC ภายนอก (80×200 ซม.)</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">3,500</td><td class="num">3,500</td></tr>
+              <tr><td>ประตูห้องน้ำ + วงกบ + บานเกล็ดระบายอากาศ</td><td>UPVC กันน้ำ (70×200 ซม.) + บานเกล็ด 60×40</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">2,800</td><td class="num">2,800</td></tr>
+              <tr><td>โครงเหล็กบันไดภายนอก + ราวกันตกบันได</td><td>เหล็กกล่อง 4×2 นิ้ว + เหล็ก 1×1 นิ้ว</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">7,500</td><td class="num">7,500</td></tr>
+              <tr><td>ลูกนอนบันไดไม้เทียม (หนา 35 มม.)</td><td>กว้าง 25 ซม. ยาว 1.00 ม. (14 ขั้น)</td><td class="ctr">14</td><td class="ctr">แผ่น</td><td class="num">320</td><td class="num">4,480</td></tr>
+              <tr><td>ราวกันตกชั้น 2 (เหล็กดำ + ไม้เทียม) + ม้านั่งชิดราว</td><td>ความยาวรอบชั้น 2 ประมาณ 19 ม.</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">12,500</td><td class="num">12,500</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมหมวดที่ 4</td><td class="num">49,880</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="boq-sec">
+          <h3>หมวดที่ 5–7: กระเบื้อง สุขภัณฑ์ ครัว ระบบไฟฟ้า-ประปา สี และม่านม้วน</h3>
+          <div class="tbl-wrap"><table class="boq-tbl">
+            <thead><tr><th>รายการวัสดุ</th><th>สเปกแนะนำ</th><th class="ctr">จำนวน</th><th class="ctr">หน่วย</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead>
+            <tbody>
+              <tr><td>กระเบื้องพื้นห้องนอน + ห้องน้ำ + ครัว</td><td>รวม 57 ตร.ม. + ปูนกาว + ยาแนว + คิ้วกระเบื้อง</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">19,940</td><td class="num">19,940</td></tr>
+              <tr><td>ชุดสุขภัณฑ์ห้องน้ำ + ซิงก์และหน้าบานครัวปูน</td><td>ชักโครก อ่าง ฝักบัว ซิงก์ 2 หลุม หน้าบาน UPVC</td><td class="ctr">1</td><td class="ctr">ชุด</td><td class="num">16,000</td><td class="num">16,000</td></tr>
+              <tr><td>ระบบไฟฟ้าครบชุด (ตู้ RCBO + สาย + โคม 14 จุด)</td><td>เดินครบชั้น 1, ชั้น 2 และครัว (มอก.)</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">16,220</td><td class="num">16,220</td></tr>
+              <tr><td>ระบบประปา + ถังบำบัด 1,000 ล. + ถังดักไขมัน</td><td>ท่อน้ำดี-น้ำทิ้ง PVC ฝั่งตะวันตกแนวเดียวกัน</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">12,800</td><td class="num">12,800</td></tr>
+              <tr><td>สีรองพื้น + สีน้ำอะคริลิกภายนอก-ภายใน + สีย้อมไม้</td><td>โทนสีครีมอบอุ่นและสีไม้โอ๊คเข้ม</td><td class="ctr">1</td><td class="ctr">เหมา</td><td class="num">13,700</td><td class="num">13,700</td></tr>
+              <tr><td>ม่านม้วนกันแดด-กันฝนภายนอก (สีเบจ/ไม้ไผ่)</td><td>ติดฝั่งทิศตะวันตก (4 ม.) + ทิศใต้ (6 ม.)</td><td class="ctr">10</td><td class="ctr">ม.</td><td class="num">1,100</td><td class="num">11,000</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมหมวดที่ 5–7</td><td class="num">89,660</td></tr>
+              <tr class="subtotal"><td colspan="5">รวมค่าวัสดุทั้งหมด (หมวด 1–7)</td><td class="num">358,475</td></tr>
+              <tr><td colspan="5"><strong>หมวดที่ 8: ค่าแรงช่างท้องถิ่นเหมาทั้งหลัง</strong> (แบ่งจ่าย 5 งวด: 20% / 25% / 25% / 20% / 10%)</td><td class="num"><strong>90,000</strong></td></tr>
+              <tr class="grand"><td colspan="5">รวมงบประมาณก่อสร้างสุทธิ (เหลืองบสำรองฉุกเฉิน 51,525 บาท จากเพดาน 500,000 บาท)</td><td class="num">448,475</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox hidden" onclick="closeLightbox()">
+    <img id="lb-img" src="" alt="" />
+    <div id="lb-cap" class="lightbox-cap"></div>
+    <div class="muted" style="margin-top:6px">คลิกพื้นที่ว่างเพื่อปิด</div>
   </div>
 
   <script>
-    // Mode switcher (3D vs 2D)
+    // Mode switcher (3D / 2D / Gallery / BOQ)
     function switchMode(mode) {
-      document.getElementById('view-3d').classList.toggle('hidden', mode !== '3d');
-      document.getElementById('view-2d').classList.toggle('hidden', mode !== '2d');
-      document.getElementById('mode-3d').classList.toggle('active', mode === '3d');
-      document.getElementById('mode-2d').classList.toggle('active', mode === '2d');
+      ['3d', '2d', 'gallery', 'boq'].forEach(m => {
+        document.getElementById('view-' + m).classList.toggle('hidden', mode !== m);
+        document.getElementById('mode-' + m).classList.toggle('active', mode === m);
+      });
       if (mode === '3d') draw();
     }
+
+    function openLightbox(src, cap) {
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lb-cap').textContent = cap;
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.add('hidden');
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
 
     // 2D Blueprint Tabs
     document.querySelectorAll('.bp-btn').forEach(btn => {
