@@ -579,7 +579,7 @@
 
     const CX = 5.8, CY = 2.6, CZ = 1.8;
 
-    function addBox(faces, x0, y0, z0, x1, y1, z1, color, alpha = 1, layerBias = 0) {
+    function addBox(faces, x0, y0, z0, x1, y1, z1, color, alpha = 1, layerBias = 0, strokeCol = 'rgba(15,23,42,0.22)') {
       const p = [
         [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
         [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
@@ -593,16 +593,87 @@
         { idx: [0, 1, 5, 4], n: [0, -1, 0] },
       ];
       for (const q of quads) {
-        faces.push({ pts: q.idx.map(i => p[i]), n: q.n, color, alpha, bias: layerBias });
+        faces.push({ type: 'poly', pts: q.idx.map(i => p[i]), n: q.n, color, alpha, bias: layerBias, strokeCol });
       }
     }
 
-    function addPoly(faces, pts, color, alpha = 1, layerBias = 0) {
+    function addPoly(faces, pts, color, alpha = 1, layerBias = 0, strokeCol = 'rgba(15,23,42,0.28)') {
       const u = [pts[1][0]-pts[0][0], pts[1][1]-pts[0][1], pts[1][2]-pts[0][2]];
       const v = [pts[2][0]-pts[0][0], pts[2][1]-pts[0][1], pts[2][2]-pts[0][2]];
       let nx = u[1]*v[2] - u[2]*v[1], ny = u[2]*v[0] - u[0]*v[2], nz = u[0]*v[1] - u[1]*v[0];
       const len = Math.hypot(nx, ny, nz) || 1;
-      faces.push({ pts, n: [nx/len, ny/len, nz/len], color, alpha, bias: layerBias, doubleSided: true });
+      faces.push({ type: 'poly', pts, n: [nx/len, ny/len, nz/len], color, alpha, bias: layerBias, doubleSided: true, strokeCol });
+    }
+
+    function addLine(faces, p0, p1, color, width = 1.2, layerBias = 0.05) {
+      faces.push({ type: 'line', pts: [p0, p1], color, width, bias: layerBias });
+    }
+
+    // Helper: realistic black-framed sliding window on Z-plane (North/South)
+    function addWindowZ(faces, x0, x1, y0, y1, zCenter) {
+      const f = 0.055; // frame thickness
+      const fc = '#1e293b';
+      // Glass pane (semi-transparent sky tint)
+      addBox(faces, x0+f, y0+f, zCenter-0.015, x1-f, y1-f, zCenter+0.015, '#7dd3fc', 0.52, 0, 'rgba(255,255,255,0.2)');
+      // Outer black aluminum frame (4 sides)
+      addBox(faces, x0, y0, zCenter-0.045, x1, y0+f, zCenter+0.045, fc);
+      addBox(faces, x0, y1-f, zCenter-0.045, x1, y1, zCenter+0.045, fc);
+      addBox(faces, x0, y0+f, zCenter-0.045, x0+f, y1-f, zCenter+0.045, fc);
+      addBox(faces, x1-f, y0+f, zCenter-0.045, x1, y1-f, zCenter+0.045, fc);
+      // Center vertical mullion (2 sliding sashes)
+      const xm = (x0 + x1) / 2;
+      addBox(faces, xm-0.025, y0+f, zCenter-0.035, xm+0.025, y1-f, zCenter+0.035, fc);
+    }
+
+    // Helper: realistic sliding glass door on X-plane (East front)
+    function addSlidingDoorX(faces, xCenter, y0, y1, z0, z1) {
+      const f = 0.06;
+      const fc = '#1e293b';
+      // Glass
+      addBox(faces, xCenter-0.015, y0+f, z0+f, xCenter+0.015, y1-f, z1-f, '#7dd3fc', 0.45, 0, 'rgba(255,255,255,0.2)');
+      // Outer frame
+      addBox(faces, xCenter-0.05, y0, z0, xCenter+0.05, y0+f, z1, fc);
+      addBox(faces, xCenter-0.05, y1-f, z0, xCenter+0.05, y1, z1, fc);
+      addBox(faces, xCenter-0.05, y0+f, z0, xCenter+0.05, y1-f, z0+f, fc);
+      addBox(faces, xCenter-0.05, y0+f, z1-f, xCenter+0.05, y1-f, z1, fc);
+      // Center sliding sash divider + handle
+      const zm = (z0 + z1) / 2;
+      addBox(faces, xCenter-0.04, y0+f, zm-0.03, xCenter+0.04, y1-f, zm+0.03, fc);
+      addBox(faces, xCenter-0.06, y0+0.95, zm-0.12, xCenter+0.06, y0+1.20, zm-0.09, '#0f172a');
+    }
+
+    // Helper: realistic slatted wooden railing (vertical pickets)
+    function addRailingSegment(faces, x0, z0, x1, z1, yBase, height = 0.90) {
+      const railCol = '#6b3e26';
+      const topY = yBase + height;
+      const botY = yBase + 0.10;
+      const isX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      if (isX) {
+        addBox(faces, x0, topY-0.055, z0-0.04, x1, topY, z0+0.04, railCol); // top rail
+        addBox(faces, x0, botY, z0-0.03, x1, botY+0.045, z0+0.03, railCol); // bottom rail
+        const len = Math.abs(x1 - x0);
+        const count = Math.max(2, Math.floor(len / 0.28));
+        for (let i = 1; i < count; i++) {
+          const px = x0 + (x1 - x0) * (i / count);
+          addBox(faces, px-0.018, botY+0.045, z0-0.02, px+0.018, topY-0.055, z0+0.02, '#7c4a2d');
+        }
+      } else {
+        addBox(faces, x0-0.04, topY-0.055, z0, x0+0.04, topY, z1, railCol);
+        addBox(faces, x0-0.03, botY, z0, x0+0.03, botY+0.045, z1, railCol);
+        const len = Math.abs(z1 - z0);
+        const count = Math.max(2, Math.floor(len / 0.28));
+        for (let i = 1; i < count; i++) {
+          const pz = z0 + (z1 - z0) * (i / count);
+          addBox(faces, x0-0.02, botY+0.045, pz-0.018, x0+0.02, topY-0.055, pz+0.018, '#7c4a2d');
+        }
+      }
+    }
+
+    // Helper: potted garden plant
+    function addPlant(faces, x, y, z) {
+      addBox(faces, x-0.14, y, z-0.14, x+0.14, y+0.26, z+0.14, '#b45309'); // terracotta pot
+      addBox(faces, x-0.22, y+0.26, z-0.22, x+0.22, y+0.62, z+0.22, '#15803d'); // foliage lower
+      addBox(faces, x-0.15, y+0.55, z-0.15, x+0.15, y+0.82, z+0.15, '#22c55e'); // foliage top
     }
 
     function shadeHex(hex, factor) {
@@ -617,116 +688,249 @@
       const ex = (Number(explodeSlider.value) / 100) * 3.2;
       const dy2 = ex, dyRoof = ex * 2;
 
-      addBox(faces, -1.8, -0.15, -2.5, 13.2, 0.0, 5.8, '#65a30d', 0.85, -10);
-      addBox(faces, 4.0, 0.0, 0.0, 10.0, 0.40, 4.0, '#94a3b8');
-      addBox(faces, 4.05, 0.40, 0.05, 9.95, 0.43, 3.95, '#d6a87c');
-      addBox(faces, 4.05, 0.40, 1.85, 5.95, 0.44, 3.95, '#e2e8f0');
-      addBox(faces, 10.0, 0.0, 0.0, 11.5, 0.35, 4.0, '#b47b48');
-      addBox(faces, 11.5, 0.0, 1.4, 11.85, 0.18, 2.6, '#94a3b8');
+      // 0. GROUND GRASS LAWN + GRAVEL PATH + STEPPING STONES
+      addBox(faces, -2.2, -0.16, -2.8, 13.8, 0.0, 6.2, '#4d7c0f', 0.96, -12, 'rgba(0,0,0,0.08)');
+      // Gravel apron around house & front stepping stones
+      addBox(faces, 11.55, 0.0, 1.15, 13.4, 0.02, 2.85, '#94a3b8', 0.85, -8, 'rgba(0,0,0,0.05)');
+      addBox(faces, 12.05, 0.02, 1.55, 12.45, 0.05, 2.45, '#cbd5e1', 1, -7);
+      addBox(faces, 12.75, 0.02, 1.55, 13.15, 0.05, 2.45, '#cbd5e1', 1, -7);
 
+      // 1. FLOOR 1 CONCRETE PLINTH, WOOD VERANDA & COLUMNS
+      addBox(faces, 4.0, 0.0, 0.0, 10.0, 0.40, 4.0, '#9ca3af'); // polished concrete plinth
+      addBox(faces, 4.05, 0.40, 0.05, 9.95, 0.43, 3.95, '#c89b6e'); // interior wood floor
+      addBox(faces, 4.05, 0.40, 1.85, 5.95, 0.44, 3.95, '#e2e8f0'); // bathroom tiles
+
+      // Front Veranda (East: concrete base + dark wood plank deck + 2 concrete steps)
+      addBox(faces, 10.0, 0.0, 0.0, 11.5, 0.30, 4.0, '#9ca3af');
+      addBox(faces, 10.0, 0.30, 0.0, 11.5, 0.37, 4.0, '#9c6638');
+      // Veranda wood plank seams
+      for (let vz = 0.4; vz < 3.9; vz += 0.4) addLine(faces, [10.02, 0.375, vz], [11.48, 0.375, vz], 'rgba(60,30,10,0.35)', 0.8);
+      // 2 Concrete front steps
+      addBox(faces, 11.50, 0.0, 1.35, 11.78, 0.24, 2.65, '#9ca3af');
+      addBox(faces, 11.78, 0.0, 1.35, 12.06, 0.12, 2.65, '#cbd5e1');
+
+      // Potted plants at front veranda & corners
+      addPlant(faces, 11.35, 0.0, 0.25);
+      addPlant(faces, 11.35, 0.0, 3.75);
+      addPlant(faces, 9.85, 0.0, 4.25);
+
+      // Main Structural Columns C1 (6 matte-charcoal columns, y=0.40..3.15)
       const c1Coords = [[4.0,0.0],[6.0,0.0],[10.0,0.0],[4.0,4.0],[6.0,4.0],[10.0,4.0]];
-      for (const [cx, cz] of c1Coords) addBox(faces, cx-0.1, 0.40, cz-0.1, cx+0.1, 3.15, cz+0.1, '#64748b');
-      addBox(faces, 11.4, 0.35, 0.05, 11.52, 2.95, 0.17, '#334155');
-      addBox(faces, 11.4, 0.35, 3.83, 11.52, 2.95, 3.95, '#334155');
-      addPoly(faces, [[10.0, 3.10, -0.15], [11.85, 2.75, -0.15], [11.85, 2.75, 4.15], [10.0, 3.10, 4.15]], '#475569');
+      for (const [cx, cz] of c1Coords) addBox(faces, cx-0.09, 0.40, cz-0.09, cx+0.09, 3.15, cz+0.09, '#27303f');
+      // Veranda Columns C2 (2 slim dark steel posts)
+      addBox(faces, 11.38, 0.37, 0.06, 11.50, 2.86, 0.18, '#1e293b');
+      addBox(faces, 11.38, 0.37, 3.82, 11.50, 2.86, 3.94, '#1e293b');
 
+      // Veranda Roof (sloped corrugated metal sheet + fascia edge)
+      if (chkRoof.checked) {
+        addPoly(faces, [[10.0, 3.12, -0.18], [11.88, 2.74, -0.18], [11.88, 2.74, 4.18], [10.0, 3.12, 4.18]], '#334155');
+        addBox(faces, 11.85, 2.64, -0.18, 11.91, 2.75, 4.18, '#1e293b'); // front fascia
+        for (let rz = 0.0; rz <= 4.0; rz += 0.36) {
+          addLine(faces, [10.02, 3.13, rz], [11.86, 2.75, rz], 'rgba(15,23,42,0.55)', 1.0);
+        }
+      }
+
+      // 2. FLOOR 1 WALLS + REALISTIC WINDOWS & DOORS
       if (chkWalls1.checked) {
-        const wCol = '#f1ece1', trimCol = '#8c5a3c';
+        const wCol = '#ede8dc', trimCol = '#6b3e26';
+        // North Wall (z=0, x=4..10) + Bedroom Window (x=7.2..8.6, y=1.35..2.45)
         addBox(faces, 4.0, 0.40, 0.0, 7.2, 3.10, 0.14, wCol);
         addBox(faces, 7.2, 0.40, 0.0, 8.6, 1.35, 0.14, wCol);
         addBox(faces, 7.2, 2.45, 0.0, 8.6, 3.10, 0.14, wCol);
-        addBox(faces, 7.2, 1.35, 0.04, 8.6, 2.45, 0.10, '#38bdf8', 0.45);
+        addWindowZ(faces, 7.2, 8.6, 1.35, 2.45, 0.07);
         addBox(faces, 8.6, 0.40, 0.0, 10.0, 3.10, 0.14, wCol);
-        // South Wall (z=4, x=4..10) - with Bedroom Window (x=7.2..8.6, y=1.35..2.45)
+
+        // South Wall (z=4, x=4..10) + Bedroom Window + Bathroom High Louver Window
         addBox(faces, 4.0, 0.40, 3.86, 7.2, 3.10, 4.0, wCol);
+        // Bathroom high ventilation louver (x=4.5..5.2, y=2.55..2.85)
+        addBox(faces, 4.5, 2.55, 3.98, 5.2, 2.85, 4.03, '#1e293b');
+        addLine(faces, [4.54, 2.65, 4.04], [5.16, 2.65, 4.04], '#94a3b8', 1.2);
+        addLine(faces, [4.54, 2.75, 4.04], [5.16, 2.75, 4.04], '#94a3b8', 1.2);
+        // South Bedroom Window (x=7.2..8.6, y=1.35..2.45)
         addBox(faces, 7.2, 0.40, 3.86, 8.6, 1.35, 4.0, wCol);
         addBox(faces, 7.2, 2.45, 3.86, 8.6, 3.10, 4.0, wCol);
-        addBox(faces, 7.2, 1.35, 3.90, 8.6, 2.45, 3.96, '#38bdf8', 0.45);
+        addWindowZ(faces, 7.2, 8.6, 1.35, 2.45, 3.93);
         addBox(faces, 8.6, 0.40, 3.86, 10.0, 3.10, 4.0, wCol);
+
+        // West Wall (x=4, z=0..4) + Back Door (z=0.45..1.35)
         addBox(faces, 4.0, 0.40, 0.0, 4.14, 3.10, 0.45, wCol);
         addBox(faces, 4.0, 2.40, 0.45, 4.14, 3.10, 1.35, wCol);
-        addBox(faces, 4.02, 0.40, 0.45, 4.10, 2.40, 1.35, '#92400e');
         addBox(faces, 4.0, 0.40, 1.35, 4.14, 3.10, 4.0, wCol);
+        // Back Door with dark wood frame + doorknob
+        addBox(faces, 4.00, 0.40, 0.45, 4.14, 2.40, 0.50, '#3b1f0e');
+        addBox(faces, 4.00, 0.40, 1.30, 4.14, 2.40, 1.35, '#3b1f0e');
+        addBox(faces, 4.00, 2.35, 0.45, 4.14, 2.40, 1.35, '#3b1f0e');
+        addBox(faces, 4.02, 0.40, 0.50, 4.11, 2.35, 1.30, '#6b3410');
+        addBox(faces, 3.97, 1.30, 1.18, 4.03, 1.37, 1.24, '#e2e8f0'); // doorknob
+
+        // East Front Wall (x=10, z=0..4) + Centered Sliding Glass Door (z=1.0..3.0) + Wood Side Accents
         addBox(faces, 9.86, 0.40, 0.0, 10.0, 3.10, 1.0, wCol);
         addBox(faces, 9.86, 2.50, 1.0, 10.0, 3.10, 3.0, wCol);
-        addBox(faces, 9.90, 0.40, 1.0, 9.96, 2.50, 3.0, '#38bdf8', 0.45);
+        addSlidingDoorX(faces, 9.93, 0.40, 2.50, 1.0, 3.0);
         addBox(faces, 9.86, 0.40, 3.0, 10.0, 3.10, 4.0, wCol);
-        addBox(faces, 9.99, 0.40, 0.0, 10.04, 3.10, 0.45, trimCol);
-        addBox(faces, 9.99, 0.40, 3.55, 10.04, 3.10, 4.0, trimCol);
+        addBox(faces, 9.99, 0.40, 0.0, 10.05, 3.10, 0.45, trimCol);
+        addBox(faces, 9.99, 0.40, 3.55, 10.05, 3.10, 4.0, trimCol);
+
+        // Bathroom Interior Walls + Door
         addBox(faces, 5.88, 0.40, 1.80, 6.00, 3.10, 4.0, wCol);
         addBox(faces, 4.0, 0.40, 1.80, 4.55, 3.10, 1.92, wCol);
         addBox(faces, 5.35, 0.40, 1.80, 6.00, 3.10, 1.92, wCol);
         addBox(faces, 4.55, 2.40, 1.80, 5.35, 3.10, 1.92, wCol);
-        addBox(faces, 4.55, 0.40, 1.84, 5.35, 2.40, 1.89, '#b45309');
+        addBox(faces, 4.55, 0.40, 1.84, 5.35, 2.40, 1.89, '#7c4a2d');
       }
 
+      // 3. KITCHEN + COVERED WALKWAY + REALISTIC EXTERIOR STAIRCASE
       if (chkKitchen.checked) {
-        addBox(faces, 2.5, 0.0, 0.0, 4.0, 0.35, 1.8, '#b47b48');
-        addBox(faces, 3.0, 0.0, -1.0, 4.0, 0.35, 0.0, '#b47b48');
-        addBox(faces, 0.0, 0.0, 0.0, 2.5, 0.35, 3.5, '#cbd5e1');
+        // Covered Walkway & Stair Landing (wood deck on concrete base)
+        addBox(faces, 2.5, 0.0, 0.0, 4.0, 0.28, 1.8, '#9ca3af');
+        addBox(faces, 2.5, 0.28, 0.0, 4.0, 0.35, 1.8, '#9c6638');
+        addBox(faces, 3.0, 0.0, -1.0, 4.0, 0.28, 0.0, '#9ca3af');
+        addBox(faces, 3.0, 0.28, -1.0, 4.0, 0.35, 0.0, '#9c6638');
+        addBox(faces, 2.75, 0.0, -1.0, 3.0, 0.18, 0.0, '#854d27'); // entry step
+
+        // Separate Semi-Open Kitchen (x=0..2.5, z=0..3.5)
+        addBox(faces, 0.0, 0.0, 0.0, 2.5, 0.35, 3.5, '#9ca3af');
         const kw = '#ebe5d8';
         addBox(faces, 0.0, 0.35, 0.0, 2.5, 1.55, 0.12, kw);
         addBox(faces, 0.0, 0.35, 3.38, 2.5, 1.55, 3.5, kw);
         addBox(faces, 0.0, 0.35, 0.0, 0.12, 1.55, 3.5, kw);
         addBox(faces, 2.38, 0.35, 1.75, 2.5, 1.55, 3.5, kw);
+        // 4 Slim dark steel columns
         for (const [kx, kz] of [[0.06,0.06],[2.44,0.06],[0.06,3.44],[2.44,3.44]]) {
-          addBox(faces, kx-0.06, 0.35, kz-0.06, kx+0.06, 2.85, kz+0.06, '#475569');
+          addBox(faces, kx-0.06, 0.35, kz-0.06, kx+0.06, 2.86, kz+0.06, '#1e293b');
         }
+        // Single continuous sloped corrugated metal roof over walkway + kitchen
         if (chkRoof.checked) {
-          addPoly(faces, [[-0.35, 2.75 + dyRoof*0.3, -0.35], [4.0, 3.15 + dyRoof*0.3, -0.35], [4.0, 3.15 + dyRoof*0.3, 3.85], [-0.35, 2.75 + dyRoof*0.3, 3.85]], '#475569');
+          const rkY0 = 2.72 + dyRoof*0.3, rkY1 = 3.15 + dyRoof*0.3;
+          addPoly(faces, [[-0.38, rkY0, -0.35], [4.0, rkY1, -0.35], [4.0, rkY1, 3.85], [-0.38, rkY0, 3.85]], '#334155');
+          addBox(faces, -0.42, rkY0-0.10, -0.35, -0.35, rkY0+0.01, 3.85, '#1e293b'); // outer fascia
+          for (let rz = -0.15; rz <= 3.70; rz += 0.38) {
+            addLine(faces, [-0.36, rkY0+0.015, rz], [3.98, rkY1+0.015, rz], 'rgba(15,23,42,0.55)', 1.0);
+          }
         }
+
+        // Exterior Steel & Wood Staircase (14 steps + double stringers + vertical balusters)
         const steps = 14;
         for (let i = 0; i < steps; i++) {
           const sx0 = 4.0 + (i / steps) * 3.5, sx1 = sx0 + (3.5 / steps) + 0.02;
           const sy = 0.35 + ((i + 1) / steps) * (3.20 - 0.35);
-          addBox(faces, sx0, sy - 0.06, -0.98, sx1, sy, -0.02, '#a16207');
+          addBox(faces, sx0, sy - 0.055, -0.96, sx1, sy, -0.04, '#8c5327');
+          if (i % 2 === 0 || i === steps - 1) {
+            addBox(faces, sx0+0.08, sy, -0.97, sx0+0.12, sy + 0.90, -0.93, '#1e293b'); // vertical rail post
+          }
         }
+        // Steel stringers & slanted handrail
         addPoly(faces, [[4.0, 0.35, -0.98], [7.5, 3.20, -0.98], [7.5, 3.00, -0.98], [4.0, 0.15, -0.98]], '#1e293b');
-        addPoly(faces, [[4.0, 1.25, -0.98], [7.5, 4.10, -0.98], [7.5, 4.02, -0.98], [4.0, 1.17, -0.98]], '#1e293b');
+        addPoly(faces, [[4.0, 1.25, -0.98], [7.5, 4.10, -0.98], [7.5, 4.03, -0.98], [4.0, 1.18, -0.98]], '#1e293b');
       }
 
+      // 4. FURNITURE & FIXTURES
       if (chkFurn.checked) {
+        // Bed 6ft in Bedroom
         addBox(faces, 7.0, 0.43, 1.8, 8.8, 0.88, 3.7, '#f8fafc');
-        addBox(faces, 7.0, 0.43, 3.6, 8.8, 1.25, 3.75, '#92400e');
+        addBox(faces, 7.0, 0.43, 3.6, 8.8, 1.25, 3.75, '#78350f');
         addBox(faces, 7.15, 0.88, 3.2, 7.8, 1.02, 3.55, '#e2e8f0');
         addBox(faces, 8.0, 0.88, 3.2, 8.65, 1.02, 3.55, '#e2e8f0');
-        addBox(faces, 6.05, 0.43, 2.0, 6.60, 2.25, 3.7, '#78350f');
+        // Wardrobe
+        addBox(faces, 6.05, 0.43, 2.0, 6.60, 2.25, 3.7, '#6b3e26');
+        // Bathroom toilet & sink
         addBox(faces, 5.2, 0.44, 3.2, 5.7, 0.85, 3.8, '#f8fafc');
         addBox(faces, 5.3, 0.44, 2.1, 5.8, 1.10, 2.7, '#e2e8f0');
+        // Kitchen L-counter
         if (chkKitchen.checked) {
           addBox(faces, 0.14, 0.35, 0.14, 2.36, 1.15, 0.78, '#94a3b8');
           addBox(faces, 0.14, 0.35, 0.78, 0.78, 1.15, 3.0, '#94a3b8');
-          addBox(faces, 0.18, 1.15, 1.4, 0.72, 1.18, 2.1, '#cbd5e1');
+          addBox(faces, 0.18, 1.15, 1.4, 0.72, 1.19, 2.1, '#cbd5e1');
           addBox(faces, 1.1, 1.15, 0.25, 1.85, 1.22, 0.68, '#1e293b');
         }
-        addBox(faces, 10.5, 0.35, 0.6, 11.1, 0.85, 1.2, '#78350f');
+        // Veranda small wooden table + 2 chairs
+        addBox(faces, 10.45, 0.37, 0.45, 11.05, 0.82, 0.95, '#78350f');
+        addBox(faces, 10.52, 0.37, 3.15, 10.95, 0.78, 3.58, '#8c5327');
       }
 
+      // 5. FLOOR 2 OPEN-AIR DECK + SLATTED RAILINGS + BAMBOO BLINDS
       if (chkFloor2.checked) {
         const y2 = 3.15 + dy2;
-        addBox(faces, 4.0, y2, 0.0, 10.0, y2 + 0.14, 4.0, '#b47b48');
-        for (const [cx, cz] of c1Coords) addBox(faces, cx-0.07, y2+0.14, cz-0.07, cx+0.07, y2+2.65, cz+0.07, '#1e293b');
-        const rH = y2 + 1.04;
-        addBox(faces, 4.0, y2+0.30, 0.0, 4.08, rH, 4.0, '#92400e', 0.85);
-        addBox(faces, 4.0, y2+0.30, 3.92, 10.0, rH, 4.0, '#92400e', 0.85);
-        addBox(faces, 9.92, y2+0.30, 0.0, 10.0, rH, 4.0, '#92400e', 0.85);
-        addBox(faces, 4.0, y2+0.30, 0.0, 6.8, rH, 0.08, '#92400e', 0.85);
-        addBox(faces, 7.8, y2+0.30, 0.0, 10.0, rH, 0.08, '#92400e', 0.85);
-        addBox(faces, 9.45, y2+0.14, 0.25, 9.92, y2+0.58, 3.75, '#78350f');
-        if (chkFurn.checked) addBox(faces, 5.8, y2+0.14, 1.4, 7.8, y2+0.88, 2.5, '#78350f');
+        // Deck slab (dark edge beam + warm wood top)
+        addBox(faces, 4.0, y2, 0.0, 10.0, y2 + 0.14, 4.0, '#9c6638');
+        addBox(faces, 3.97, y2 - 0.02, -0.03, 10.03, y2 + 0.05, 4.03, '#1e293b');
+        // 6 Matte-Black Steel Posts up to roof
+        for (const [cx, cz] of c1Coords) addBox(faces, cx-0.075, y2+0.14, cz-0.075, cx+0.075, y2+2.65, cz+0.075, '#1e293b');
+        // Perimeter steel top beams (Eave beams)
+        addBox(faces, 3.96, y2+2.56, -0.04, 10.04, y2+2.66, 0.04, '#1e293b');
+        addBox(faces, 3.96, y2+2.56, 3.96, 10.04, y2+2.66, 4.04, '#1e293b');
+        addBox(faces, 3.96, y2+2.56, 0.04, 4.04, y2+2.66, 3.96, '#1e293b');
+        addBox(faces, 9.96, y2+2.56, 0.04, 10.04, y2+2.66, 3.96, '#1e293b');
+
+        // Realistic Vertical-Slat Wooden Railings (leaving stair entrance at x=6.8..7.8, z=0)
+        addRailingSegment(faces, 4.04, 0.05, 4.04, 3.95, y2+0.14); // West
+        addRailingSegment(faces, 4.05, 3.96, 9.95, 3.96, y2+0.14); // South
+        addRailingSegment(faces, 9.96, 0.05, 9.96, 3.95, y2+0.14); // East
+        addRailingSegment(faces, 4.05, 0.04, 6.75, 0.04, y2+0.14); // North left
+        addRailingSegment(faces, 7.80, 0.04, 9.95, 0.04, y2+0.14); // North right
+
+        // Built-in wooden bench along East railing
+        addBox(faces, 9.42, y2+0.14, 0.30, 9.90, y2+0.56, 3.70, '#7c4a2d');
+
+        // Floor 2 Dining Table + 4 Stools/Chairs
+        if (chkFurn.checked) {
+          addBox(faces, 5.8, y2+0.78, 1.4, 7.8, y2+0.86, 2.5, '#6b3e26'); // table top
+          addBox(faces, 5.9, y2+0.14, 1.5, 6.0, y2+0.78, 1.6, '#451a03');
+          addBox(faces, 7.6, y2+0.14, 1.5, 7.7, y2+0.78, 1.6, '#451a03');
+          addBox(faces, 5.9, y2+0.14, 2.3, 6.0, y2+0.78, 2.4, '#451a03');
+          addBox(faces, 7.6, y2+0.14, 2.3, 7.7, y2+0.78, 2.4, '#451a03');
+          // 4 chairs
+          addBox(faces, 6.1, y2+0.14, 1.0, 6.55, y2+0.55, 1.35, '#8c5327');
+          addBox(faces, 7.0, y2+0.14, 1.0, 7.45, y2+0.55, 1.35, '#8c5327');
+          addBox(faces, 6.1, y2+0.14, 2.55, 6.55, y2+0.55, 2.90, '#8c5327');
+          addBox(faces, 7.0, y2+0.14, 2.55, 7.45, y2+0.55, 2.90, '#8c5327');
+        }
+
+        // Realistic Bamboo Roll-up Sun Blinds (divided per bay, with top roller & bottom bar)
         if (chkBlinds.checked) {
-          addBox(faces, 3.96, y2+1.25, 0.15, 4.00, y2+2.58, 3.85, '#e7d5b8', 0.72);
-          addBox(faces, 4.15, y2+1.45, 4.00, 9.85, y2+2.58, 4.04, '#e7d5b8', 0.72);
+          const bCol = '#d2b48c';
+          // West blinds (2 panels)
+          for (const [zA, zB] of [[0.14, 1.92], [2.08, 3.86]]) {
+            addBox(faces, 3.96, y2+1.35, zA, 4.00, y2+2.54, zB, bCol, 0.82);
+            addBox(faces, 3.94, y2+2.48, zA, 4.02, y2+2.56, zB, '#8c6239'); // roller
+            addBox(faces, 3.95, y2+1.33, zA, 4.01, y2+1.38, zB, '#6b4423'); // bottom weight
+          }
+          // South blinds (3 panels: 4..6, 6..8, 8..10)
+          for (const [xA, xB] of [[4.12, 5.88], [6.12, 7.92], [8.08, 9.88]]) {
+            addBox(faces, xA, y2+1.45, 4.00, xB, y2+2.54, 4.04, bCol, 0.82);
+            addBox(faces, xA, y2+2.48, 3.98, xB, y2+2.56, 4.06, '#8c6239');
+            addBox(faces, xA, y2+1.43, 3.99, xB, y2+1.48, 4.05, '#6b4423');
+          }
         }
       }
 
+      // 6. REALISTIC CORRUGATED GABLE ROOF + RIDGE CAP + FASCIA + GABLE TRUSSES
       if (chkRoof.checked) {
         const yEave = 5.75 + dyRoof, yRidge = 7.25 + dyRoof;
-        const rx0 = 2.8, rx1 = 11.2, rz0 = -1.35, rz1 = 5.35, rzMid = 2.0;
+        const rx0 = 2.75, rx1 = 11.25, rz0 = -1.35, rz1 = 5.35, rzMid = 2.0;
+
+        // North & South Roof Slopes (Dark Charcoal Metal Sheet)
         addPoly(faces, [[rx0, yEave, rz0], [rx1, yEave, rz0], [rx1, yRidge, rzMid], [rx0, yRidge, rzMid]], '#334155');
-        addPoly(faces, [[rx0, yEave, rz1], [rx0, yRidge, rzMid], [rx1, yRidge, rzMid], [rx1, yEave, rz1]], '#475569');
-        addPoly(faces, [[4.0, yEave+0.15, 0.0], [4.0, yEave+0.15, 4.0], [4.0, yRidge-0.05, rzMid]], '#1e293b', 0.85);
-        addPoly(faces, [[10.0, yEave+0.15, 0.0], [10.0, yRidge-0.05, rzMid], [10.0, yEave+0.15, 4.0]], '#1e293b', 0.85);
+        addPoly(faces, [[rx0, yEave, rz1], [rx0, yRidge, rzMid], [rx1, yRidge, rzMid], [rx1, yEave, rz1]], '#3f4d61');
+
+        // Corrugated Metal Sheet Rib Lines on both roof slopes
+        for (let rx = rx0 + 0.35; rx < rx1 - 0.1; rx += 0.36) {
+          addLine(faces, [rx, yEave + 0.02, rz0], [rx, yRidge + 0.02, rzMid], 'rgba(15,23,42,0.55)', 1.0);
+          addLine(faces, [rx, yEave + 0.02, rz1], [rx, yRidge + 0.02, rzMid], 'rgba(15,23,42,0.55)', 1.0);
+        }
+
+        // Ridge Cap & Eave Fascia Boards (gives roof realistic thickness)
+        addBox(faces, rx0-0.02, yRidge-0.04, rzMid-0.12, rx1+0.02, yRidge+0.08, rzMid+0.12, '#1e293b');
+        addBox(faces, rx0, yEave-0.12, rz0-0.04, rx1, yEave+0.02, rz0+0.04, '#1e293b');
+        addBox(faces, rx0, yEave-0.12, rz1-0.04, rx1, yEave+0.02, rz1+0.04, '#1e293b');
+
+        // Exposed Steel Gable Truss Framing (East & West ends, matching real photo)
+        for (const gx of [4.0, 6.0, 10.0]) {
+          addLine(faces, [gx, yEave+0.08, 0.0], [gx, yEave+0.08, 4.0], '#1e293b', 3.2); // tie beam
+          addLine(faces, [gx, yEave+0.08, 2.0], [gx, yRidge-0.05, 2.0], '#1e293b', 3.0); // king post
+          addLine(faces, [gx, yEave+0.08, 1.0], [gx, (yEave+yRidge)/2, 1.0], '#1e293b', 2.0);
+          addLine(faces, [gx, yEave+0.08, 3.0], [gx, (yEave+yRidge)/2, 3.0], '#1e293b', 2.0);
+        }
       }
 
       return faces;
@@ -753,15 +957,28 @@
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = rect.width, h = rect.height;
-      ctx.clearRect(0, 0, w, h);
+
+      // Realistic Natural Sky-to-Horizon Daylight Gradient Background
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, '#0ea5e9');
+      skyGrad.addColorStop(0.45, '#bae6fd');
+      skyGrad.addColorStop(0.78, '#e0f2fe');
+      skyGrad.addColorStop(1, '#dcfce7');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
 
       const faces = buildScene();
-      const lLen = Math.hypot(0.55, 0.78, 0.30);
-      const lx = 0.55/lLen, ly = 0.78/lLen, lz = 0.30/lLen;
+      const lLen = Math.hypot(0.55, 0.80, 0.32);
+      const lx = 0.55/lLen, ly = 0.80/lLen, lz = 0.32/lLen;
       const renderList = [];
 
       for (const f of faces) {
         const projPts = f.pts.map(p => project(p, w, h));
+        if (f.type === 'line') {
+          const avgDepth = (projPts[0].depth + projPts[1].depth) / 2 + (f.bias || 0);
+          renderList.push({ type: 'line', pts: projPts, depth: avgDepth, color: f.color, width: f.width });
+          continue;
+        }
         const cross = (projPts[1].sx - projPts[0].sx) * (projPts[2].sy - projPts[0].sy)
                     - (projPts[1].sy - projPts[0].sy) * (projPts[2].sx - projPts[0].sx);
         if (!f.doubleSided && cross > 0) continue;
@@ -769,37 +986,56 @@
         for (const p of projPts) avgDepth += p.depth;
         avgDepth = avgDepth / projPts.length + (f.bias || 0);
         const dot = Math.abs(f.n[0]*lx + f.n[1]*ly + f.n[2]*lz);
-        renderList.push({ pts: projPts, depth: avgDepth, fill: shadeHex(f.color, 0.62 + 0.42 * dot), alpha: f.alpha });
+        renderList.push({
+          type: 'poly', pts: projPts, depth: avgDepth,
+          fill: shadeHex(f.color, 0.65 + 0.40 * dot),
+          alpha: f.alpha, strokeCol: f.strokeCol
+        });
       }
       renderList.sort((a, b) => a.depth - b.depth);
 
       for (const item of renderList) {
         ctx.save();
-        ctx.globalAlpha = item.alpha;
-        ctx.beginPath();
-        ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
-        for (let i = 1; i < item.pts.length; i++) ctx.lineTo(item.pts[i].sx, item.pts[i].sy);
-        ctx.closePath();
-        ctx.fillStyle = item.fill;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
+        if (item.type === 'line') {
+          ctx.beginPath();
+          ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
+          ctx.lineTo(item.pts[1].sx, item.pts[1].sy);
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = item.width;
+          ctx.stroke();
+        } else {
+          ctx.globalAlpha = item.alpha;
+          ctx.beginPath();
+          ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
+          for (let i = 1; i < item.pts.length; i++) ctx.lineTo(item.pts[i].sx, item.pts[i].sy);
+          ctx.closePath();
+          ctx.fillStyle = item.fill;
+          ctx.fill();
+          ctx.strokeStyle = item.strokeCol || 'rgba(15, 23, 42, 0.22)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
+      // Compass Labels placed cleanly outside the yard perimeter so they don't clutter the house
       const compass = [
-        { pt: [12.6, 0.1, 2.0], label: 'ทิศตะวันออก (หน้าบ้าน)' },
-        { pt: [-1.1, 0.1, 2.0], label: 'ทิศตะวันตก (ครัว)' },
-        { pt: [6.0, 0.1, -2.0], label: 'ทิศเหนือ (บันได)' },
-        { pt: [6.0, 0.1, 5.2], label: 'ทิศใต้' },
+        { pt: [13.5, 0.1, 2.0], label: 'ทิศตะวันออก (หน้าบ้าน)' },
+        { pt: [-1.8, 0.1, 2.0], label: 'ทิศตะวันตก (ครัว)' },
+        { pt: [6.0, 0.1, -2.5], label: 'ทิศเหนือ (บันได)' },
+        { pt: [6.0, 0.1, 5.8], label: 'ทิศใต้ (ถนน)' },
       ];
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#e2e8f0';
       for (const c of compass) {
         const p = project(c.pt, w, h);
-        ctx.fillText(c.label, p.sx, p.sy);
+        const tw = ctx.measureText(c.label).width + 12;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(p.sx - tw/2, p.sy - 13, tw, 20, 6) : ctx.fillRect(p.sx - tw/2, p.sy - 13, tw, 20);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(c.label, p.sx, p.sy + 1);
       }
     }
 
